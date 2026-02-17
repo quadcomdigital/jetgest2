@@ -1,0 +1,110 @@
+/* Premium Liquid Feel - iOS/Telegram Style */
+
+/* Glassmorphism Cards */
+.liquid-card {
+  @apply bg-white/90 backdrop-blur-xl border border-gray-200/50 rounded-3xl shadow-lg shadow-black/5;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.liquid-card:hover {
+  @apply shadow-xl shadow-black/10 scale-[1.02];
+}
+
+.liquid-card-active {
+  @apply ring-2 ring-blue-500/20 shadow-xl shadow-blue-500/10;
+}
+
+/* Floating Elements */
+.liquid-float {
+  animation: liquid-float 3s ease-in-out infinite;
+}
+
+@keyframes liquid-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* Smooth Button Press */
+.liquid-button {
+  @apply transition-all duration-200 ease-out;
+}
+
+.liquid-button:active {
+  @apply scale-95;
+}
+
+/* Glassmorphism Background */
+.liquid-glass {
+  @apply bg-white/70 backdrop-blur-2xl border border-white/20;
+}
+
+/* Smooth Fade In */
+.liquid-fade-in {
+  animation: liquid-fade-in 0.4s ease-out;
+}
+
+@keyframes liquid-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Premium Shadow */
+.liquid-shadow {
+  box-shadow: 
+    0 1px 2px rgba(0, 0, 0, 0.02),
+    0 4px 8px rgba(0, 0, 0, 0.04),
+    0 12px 24px rgba(0, 0, 0, 0.06);
+}
+
+/* Smooth Scale Transition */
+.liquid-scale {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.liquid-scale:hover {
+  transform: scale(1.05);
+}
+
+/* Ripple Effect */
+.liquid-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-ripple::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.liquid-ripple:active::after {
+  width: 300px;
+  height: 300px;
+}
+
+/* Smooth Border Glow */
+.liquid-glow {
+  @apply transition-all duration-300;
+}
+
+.liquid-glow:focus-within {
+  @apply ring-2 ring-blue-500/30 border-blue-500/50;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}

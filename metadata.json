@@ -1,0 +1,5 @@
+{
+  "name": "SmartPOS Restaurant Manager",
+  "description": "A modern, high-performance POS system for restaurant order management featuring real-time cart updates, category navigation, and intelligent pairing suggestions powered by Gemini.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// === AUTH ===
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  pin       String?  // Temporary: kept for migration, will be removed after
+  pinHash   String?  @unique
+  pinSalt   String?
+  role      UserRole @default(WAITER)
+  avatar    String?
+  sessions  Session[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  SHOP_MANAGER
+  WAITER
+  KITCHEN
+}
+
+// === PRODUCTS ===
+model Product {
+  id            String       @id @default(cuid())
+  name          String
+  price         Float
+  category      Category     @relation(fields: [categoryId], references: [id])
+  categoryId    String
+  defaultCourse CourseType   @default(ALTRO)
+  unit          String?
+  image         String?
+  color         String?
+  stock         Int?
+  isAvailable   Boolean      @default(true)
+  isArchived    Boolean      @default(false)
+  modifiers     String[]
+  variations    Variation[]
+  bom           BOMItem[]
+  orderItems    OrderItem[]
+  printArea     PrintArea?   @relation(fields: [printAreaId], references: [id])
+  printAreaId   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+}
+
+model Variation {
+  id        String  @id @default(cuid())
+  name      String
+  price     Float
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+}
+
+// === INGREDIENTS & BOM ===
+model Ingredient {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  unit        String    @default("g")        // g, kg, ml, L, pz
+  stock       Float     @default(0)          // Current stock
+  minStock    Float     @default(10)         // Alert threshold
+  cost        Float     @default(0)          // Cost per unit
+  isActive    Boolean   @default(true)
+  bomItems    BOMItem[]
+  movements   StockMovement[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model BOMItem {
+  id           String     @id @default(cuid())
+  quantity     Float                          // Amount needed per product unit
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId    String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  ingredientId String
+}
+
+model StockMovement {
+  id           String     @id @default(cuid())
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  ingredientId String
+  quantity     Float                          // Positive = load, Negative = unload
+  type         MovementType
+  reason       String?                        // Order ID, manual adjustment, etc.
+  createdBy    String?
+  createdAt    DateTime   @default(now())
+}
+
+enum MovementType {
+  LOAD         // Carico magazzino
+  UNLOAD       // Scarico manuale
+  ORDER        // Scarico automatico per ordine
+  ADJUSTMENT   // Rettifica inventario
+}
+
+enum CourseType {
+  ANTIPASTI
+  PRIMI
+  SECONDI
+  CONTORNI
+  DESSERT
+  BEVANDE
+  ALTRO
+}
+
+// === PRINT AREAS ===
+model PrintArea {
+  id          String    @id @default(cuid())
+  name        String    // "Cucina", "Bar", "Pizzeria"
+  printerName String
+  printerIp   String
+  paperWidth  String    @default("80mm") // 58mm | 80mm
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// === TABLES ===
+model Table {
+  id        String      @id @default(cuid())
+  number    Int         @unique
+  status    TableStatus @default(LIBERO)
+  capacity  Int         @default(4)
+  x         Int         @default(0)
+  y         Int         @default(0)
+  seatedAt  DateTime?
+  orders    Order[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([status])
+}
+
+enum TableStatus {
+  LIBERO
+  OCCUPATO
+  CONTO
+  PULIRE
+}
+
+// === ORDERS ===
+model Order {
+  id            String        @id @default(cuid())
+  table         Table?        @relation(fields: [tableId], references: [id])
+  tableId       String?
+  tableNumber   Int?
+  customerName  String?
+  isTakeaway    Boolean       @default(false)
+  pickupTime    DateTime?     // Orario ritiro previsto per asporto
+  guests        Int?
+  items         OrderItem[]
+  subtotal      Float         @default(0)    // Subtotale prima sconto
+  total         Float
+  
+  // Discount fields
+  discountType   DiscountType?              // PERCENTAGE, FIXED, COUPON
+  discountValue  Float?                     // Valore sconto (es. 10 = 10% o €10)
+  discountAmount Float        @default(0)   // Importo sconto calcolato
+  couponCode     String?                    // Codice coupon usato
+  coupon         Coupon?      @relation(fields: [couponId], references: [id])
+  couponId       String?
+  
+  paymentMethod PaymentMethod?
+  notes         String?
+  isDeducted     Boolean       @default(false)
+  status        OrderStatus   @default(PENDING)
+  
+  payments      Payment[]
+  printLogs     PrintLog[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([isTakeaway, status]) // Performance per query asporto
+  @@index([updatedAt]) // For conflict resolution
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+  COUPON
+}
+
+// === COUPONS ===
+model Coupon {
+  id            String      @id @default(cuid())
+  code          String      @unique
+  description   String?
+  discountType  DiscountType
+  discountValue Float                      // Valore sconto
+  minOrder      Float       @default(0)    // Minimo ordine per applicare
+  maxUses       Int?                       // Max utilizzi (null = illimitato)
+  usedCount     Int         @default(0)    // Utilizzi attuali
+  validFrom     DateTime    @default(now())
+  validUntil    DateTime?                  // Data scadenza (null = mai)
+  isActive      Boolean     @default(true)
+  orders        Order[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model OrderItem {
+  id                String     @id @default(cuid())
+  order             Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId           String
+  product           Product    @relation(fields: [productId], references: [id])
+  productId         String
+  quantity          Int
+  course            CourseType
+  selectedModifiers String[]
+  variationName     String?
+  variationPrice    Float?
+  notes             String?
+  isSentToKitchen   Boolean    @default(false)
+  isReadyToServe    Boolean    @default(false)  // Item pronto per essere servito
+  readyAt           DateTime?                   // Timestamp quando marcato pronto
+  createdAt         DateTime   @default(now())
+}
+
+enum OrderStatus {
+  PENDING
+  READY
+  COMPLETED
+  AWAITING_PAYMENT  // Preconto stampato, in attesa di incasso
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+}
+
+// === CUSTOMERS ===
+model Customer {
+  id         String   @id @default(cuid())
+  name       String
+  phone      String?
+  email      String?  @unique
+  address    String?
+  notes      String?
+  totalSpent Float    @default(0)
+  lastVisit  DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// === PAYMENTS ===
+model Payment {
+  id        String        @id @default(cuid())
+  order     Order         @relation(fields: [orderId], references: [id])
+  orderId   String
+  amount    Float
+  method    PaymentMethod
+  status    PaymentStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// === PRINT LOGS ===
+model PrintLog {
+  id        String   @id @default(cuid())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId   String
+  type      String   // "KITCHEN" | "RECEIPT" | "SPLIT"
+  areaName  String?  // Nome area per comande cucina
+  content   String   @db.Text // Contenuto stampato (HTML/ESC-POS)
+  printedAt DateTime @default(now())
+}
+
+// === SETTINGS ===
+model Settings {
+  id               String  @id @default("default")
+  printerName      String  @default("Epson TM-T20")
+  printerIp        String  @default("192.168.1.200")
+  paperWidth       String  @default("80mm")
+  headerText       String  @default("SmartPOS Restaurant")
+  footerText       String  @default("Grazie e Arrivederci!")
+  autoPrintKitchen Boolean @default(true)
+  // Receipt settings
+  logoUrl          String?
+  receiptTemplate  String  @default("standard") // standard | compact | detailed
+  receiptFontSize  String  @default("normal")   // small | normal | large
+  showSubtotals    Boolean @default(true)
+  showItemNotes    Boolean @default(true)
+  customReceiptTemplate String? @db.Text
+  
+  // UX Settings
+  appLogoUrl       String?
+  primaryColor     String  @default("#2563eb") // Default Blue
+}
+
+// === CASH REGISTER ===
+model CashRegister {
+  id            String   @id @default(cuid())
+  openedAt      DateTime @default(now())
+  closedAt      DateTime?
+  openingAmount Float    @default(0)    // Fondo cassa iniziale
+  closingAmount Float?                  // Contante a fine giornata
+  
+  // Calculated totals
+  totalCash     Float    @default(0)
+  totalCard     Float    @default(0)
+  totalOrders   Int      @default(0)
+  totalRevenue  Float    @default(0)
+  
+  // Discrepancy
+  expectedCash  Float?                  // Calculated expected cash
+  difference    Float?                  // Difference (surplus/deficit)
+  
+  notes         String?
+  openedBy      String?                 // User who opened
+  closedBy      String?                 // User who closed
+  status        CashRegisterStatus @default(OPEN)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+enum CashRegisterStatus {
+  OPEN
+  CLOSED
+}

@@ -1,0 +1,45 @@
+{
+    "name": "jetgest2-backend",
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "bun run --watch src/index.ts",
+        "start": "bun run src/index.ts",
+        "db:push": "bunx prisma db push",
+        "db:migrate": "bunx prisma migrate dev",
+        "db:seed": "bunx prisma db seed",
+        "db:studio": "bunx prisma studio",
+        "lint": "eslint src --ext .ts",
+        "lint:fix": "eslint src --ext .ts --fix",
+        "format": "prettier --write \"src/**/*.ts\"",
+        "format:check": "prettier --check \"src/**/*.ts\""
+    },
+    "prisma": {
+        "seed": "bun run prisma/seed.ts"
+    },
+    "dependencies": {
+        "@elysiajs/cors": "^1.0.0",
+        "@elysiajs/swagger": "^1.0.0",
+        "@lucia-auth/adapter-prisma": "^4.0.0",
+        "@prisma/client": "^5.0.0",
+        "@types/bcrypt": "^6.0.0",
+        "bcrypt": "^6.0.0",
+        "date-fns": "^4.1.0",
+        "elysia": "^1.0.0",
+        "ipp": "^2.0.1",
+        "lucia": "^3.0.0",
+        "zod": "^3.22.0"
+    },
+    "devDependencies": {
+        "@types/ipp": "^2.0.5",
+        "@types/react": "^19.2.8",
+        "@types/react-dom": "^19.2.3",
+        "@typescript-eslint/eslint-plugin": "^8.0.0",
+        "@typescript-eslint/parser": "^8.0.0",
+        "bun-types": "latest",
+        "eslint": "^9.0.0",
+        "prettier": "^3.3.0",
+        "prisma": "^5.0.0",
+        "typescript": "^5.0.0"
+    }
+}
